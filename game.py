@@ -1,9 +1,14 @@
+from collections import deque
+
 playerAx = 4
 playerAy = 0
 playerBx = 4
 playerBy = 8
 playerAgoals = [(0, 8), (1, 8), (2, 8), (3, 8), (4, 8), (5, 8), (6, 8), (7, 8), (8, 8)]
 playerBgoals = [(0, 0), (1, 0), (2, 0), (3, 0), (4, 0), (5, 0), (6, 0), (7, 0), (8, 0)]
+
+undoDeque = 0
+redoDeque = 0
 
 class Vertex:
     def __init__(self, x, y, graph):
@@ -25,6 +30,11 @@ class Graph:
                     if 0 <= ni < x and 0 <= nj < y:
                         self.vertices[(i, j)].connections.add((ni, nj))
         self.players = []
+        self.trenches = set()
+        for i in range(x - 1):
+            for j in range(y - 1):
+                self.trenches.add(((i, j), "h"))
+                self.trenches.add(((i, j), "v"))
     def wallEdges(self, x, y, orientation):
         # form a cross centered on the top right corner of the tile
         if orientation == "h":
@@ -59,6 +69,14 @@ class Graph:
             return False
 
         self.wallAnchors.add((x, y))
+        # eliminate the cross formation cases
+        self.trenches.remove((x, y), "h")
+        self.trenches.remove((x, y), "v")
+        # eliminate the same orientation overlapping edge case
+        if orientation == "h":
+            self.trenches.remove((x + 1, y), "h")
+        else:
+            self.trenches.remove((x, y + 1), "v")
         return True
     def DFS(self, start, ends):
         stack, seen = [start], {start}
@@ -140,6 +158,32 @@ def printBoard(graph):
     print(border)
     print("    " + "".join(f" {x}  " for x in range(graph.width)))
 
+def BFS(graph, player):
+        start = player.vertex.name
+        queue, seen = deque([(start, 0)]), {start}
+        while queue:
+            current, depth = queue.popleft()
+            if current in player.goals:
+                return depth
+            for nxt in graph.vertices[current].connections - seen:
+                seen.add(nxt)
+                queue.append((nxt, depth + 1))
+        return -1
+
+def getActions(player):
+    legalBase = player.legalMoves()
+    if player.barricades > 0:
+        for i in len(player.vertex.graph.trenches):
+            legalBase.add(i)
+    return legalBase
+
+def doAction(player, action):
+    print("bwa")
+
+def undoAction(player, action, remembered):
+    print("bwa")
+
+
 def game():
     graph = Graph(9, 9)
     playerA = Player(graph, playerAx, playerAy, playerAgoals)
@@ -156,7 +200,7 @@ def game():
                 if tile is None or not current.makeMove(tile):
                     continue
             case "barricade":
-                orientation = input("h, v or back: ").strip().lower()
+                orientation = input(f"{current.barricades} barricades remain; h, v or back: ").strip().lower()
                 if orientation not in ("h", "v"):
                     continue
                 anchor = readTile("Anchor (x y): ")
@@ -165,6 +209,8 @@ def game():
             case _:
                 print('type "movement" or "barricade"')
                 continue
+        print(BFS(graph, playerA))
+        print(BFS(graph, playerB))
         if current.vertex.name in current.goals:
             print(f"Player {name} has won")
             break
