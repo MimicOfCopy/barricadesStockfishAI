@@ -1,14 +1,9 @@
-from collections import deque
-
 playerAx = 4
 playerAy = 0
 playerBx = 4
 playerBy = 8
 playerAgoals = [(0, 8), (1, 8), (2, 8), (3, 8), (4, 8), (5, 8), (6, 8), (7, 8), (8, 8)]
 playerBgoals = [(0, 0), (1, 0), (2, 0), (3, 0), (4, 0), (5, 0), (6, 0), (7, 0), (8, 0)]
-
-undoDeque = 0
-redoDeque = 0
 
 class Vertex:
     def __init__(self, x, y, graph):
@@ -70,14 +65,15 @@ class Graph:
 
         self.wallAnchors.add((x, y))
         # eliminate the cross formation cases
-        self.trenches.remove((x, y), "h")
-        self.trenches.remove((x, y), "v")
+        gone = {((x, y), "h"), ((x, y), "v")}
         # eliminate the same orientation overlapping edge case
         if orientation == "h":
-            self.trenches.remove((x + 1, y), "h")
+            gone |= {((x - 1, y), "h"), ((x + 1, y), "h")}
         else:
-            self.trenches.remove((x, y + 1), "v")
-        return True
+            gone |= {((x, y - 1), "v"), ((x, y + 1), "v")}
+        removed = gone & self.trenches
+        self.trenches -= removed
+        return removed
     def DFS(self, start, ends):
         stack, seen = [start], {start}
         while stack:
@@ -126,10 +122,11 @@ class Player:
         if self.barricades <= 0:
             print("No barricades left to place")
             return False
-        if not self.vertex.graph.placeWall(anchor[0], anchor[1], orientation):
+        removed = self.vertex.graph.placeWall(anchor[0], anchor[1], orientation)
+        if not removed:
             return False
         self.barricades -= 1
-        return True
+        return removed
 
 def readTile(prompt):
     while True:
@@ -158,32 +155,6 @@ def printBoard(graph):
     print(border)
     print("    " + "".join(f" {x}  " for x in range(graph.width)))
 
-def BFS(graph, player):
-        start = player.vertex.name
-        queue, seen = deque([(start, 0)]), {start}
-        while queue:
-            current, depth = queue.popleft()
-            if current in player.goals:
-                return depth
-            for nxt in graph.vertices[current].connections - seen:
-                seen.add(nxt)
-                queue.append((nxt, depth + 1))
-        return -1
-
-def getActions(player):
-    legalBase = player.legalMoves()
-    if player.barricades > 0:
-        for i in len(player.vertex.graph.trenches):
-            legalBase.add(i)
-    return legalBase
-
-def doAction(player, action):
-    print("bwa")
-
-def undoAction(player, action, remembered):
-    print("bwa")
-
-
 def game():
     graph = Graph(9, 9)
     playerA = Player(graph, playerAx, playerAy, playerAgoals)
@@ -209,8 +180,6 @@ def game():
             case _:
                 print('type "movement" or "barricade"')
                 continue
-        print(BFS(graph, playerA))
-        print(BFS(graph, playerB))
         if current.vertex.name in current.goals:
             print(f"Player {name} has won")
             break
