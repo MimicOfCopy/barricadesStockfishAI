@@ -161,7 +161,22 @@ def game():
     playerA = Player(graph, playerAx, playerAy, playerAgoals)
     playerB = Player(graph, playerBx, playerBy, playerBgoals)
     current, other = playerA, playerB
-    aiAsk = int(input(f"Play against AI? 0 for no, >0 for difficulty: ").strip())
+    while True:
+        try:
+            aiAsk = int(input(f"Play against AI? 0 for no, >0 for difficulty: ").strip())
+            if aiAsk >= 0:
+                break
+            print("Try a non-negative integer")
+        except:
+            print("Try an integer")
+    while True:
+        swap = input("Who goes first? (A/B): ").strip().upper()
+        if swap == "A":
+            break
+        elif swap == "B":
+            current, other = other, current
+            break
+        print("Try again")
     while True:
         graph.printBoard()
         name = "A" if current is playerA else "B"
@@ -188,7 +203,7 @@ def game():
                     print('type "movement" or "barricade"')
                     continue
         if current.vertex.name in current.goals:
-            graph.printBoard
+            graph.printBoard()
             print(f"Player {name} has won")
             break
         current, other = other, current
