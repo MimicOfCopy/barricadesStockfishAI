@@ -1,3 +1,5 @@
+from ai import chooseAction, doAction
+
 playerAx = 4
 playerAy = 0
 playerBx = 4
@@ -84,6 +86,23 @@ class Graph:
                 seen.add(nxt)
                 stack.append(nxt)
         return False
+    def printBoard(self):
+        marks = {p.vertex.name: letter for p, letter in zip(self.players, "AB")}
+        border = "   " + "+---" * self.width + "+"
+        print(border)
+        for y in range(self.height - 1, -1, -1):
+            row = f"{y:2} |"
+            below = "   +"
+            for x in range(self.width):
+                links = self.vertices[(x, y)].connections
+                row += f" {marks.get((x, y), '.')} "
+                row += " " if (x + 1, y) in links else "|"
+                below += ("   " if (x, y - 1) in links else "---") + "+"
+            print(row)
+            if y > 0:
+                print(below)
+        print(border)
+        print("    " + "".join(f" {x}  " for x in range(self.width)))
 
 class Player:
     def __init__(self, graph, positionX, positionY, goals):
@@ -137,50 +156,39 @@ def readTile(prompt):
             return (int(words[0]), int(words[1]))
         print('type two numbers like "4 1", or "back"')
 
-def printBoard(graph):
-    marks = {p.vertex.name: letter for p, letter in zip(graph.players, "AB")}
-    border = "   " + "+---" * graph.width + "+"
-    print(border)
-    for y in range(graph.height - 1, -1, -1):
-        row = f"{y:2} |"
-        below = "   +"
-        for x in range(graph.width):
-            links = graph.vertices[(x, y)].connections
-            row += f" {marks.get((x, y), '.')} "
-            row += " " if (x + 1, y) in links else "|"
-            below += ("   " if (x, y - 1) in links else "---") + "+"
-        print(row)
-        if y > 0:
-            print(below)
-    print(border)
-    print("    " + "".join(f" {x}  " for x in range(graph.width)))
-
 def game():
     graph = Graph(9, 9)
     playerA = Player(graph, playerAx, playerAy, playerAgoals)
     playerB = Player(graph, playerBx, playerBy, playerBgoals)
     current, other = playerA, playerB
+    aiAsk = int(input(f"Play against AI? 0 for no, >0 for difficulty: ").strip())
     while True:
-        printBoard(graph)
+        graph.printBoard()
         name = "A" if current is playerA else "B"
-        command = input(f"Player {name}, type intention: ").strip().lower()
-        match command:
-            case "movement":
-                print("Legal moves:", sorted(current.legalMoves()))
-                tile = readTile("Tile (x y): ")
-                if tile is None or not current.makeMove(tile):
+        if aiAsk > 0 and current is playerB:
+            action = chooseAction(playerB, playerA, aiAsk)
+            doAction(action)
+            print("AI plays", action[1], action[2])
+        else:
+            command = input(f"Player {name}, type intention: ").strip().lower()
+            match command:
+                case "movement":
+                    print("Legal moves:", sorted(current.legalMoves()))
+                    tile = readTile("Tile (x y): ")
+                    if tile is None or not current.makeMove(tile):
+                        continue
+                case "barricade":
+                    orientation = input(f"{current.barricades} barricades remain; h, v or back: ").strip().lower()
+                    if orientation not in ("h", "v"):
+                        continue
+                    anchor = readTile("Anchor (x y): ")
+                    if anchor is None or not current.makeBarricade(anchor, orientation):
+                        continue
+                case _:
+                    print('type "movement" or "barricade"')
                     continue
-            case "barricade":
-                orientation = input(f"{current.barricades} barricades remain; h, v or back: ").strip().lower()
-                if orientation not in ("h", "v"):
-                    continue
-                anchor = readTile("Anchor (x y): ")
-                if anchor is None or not current.makeBarricade(anchor, orientation):
-                    continue
-            case _:
-                print('type "movement" or "barricade"')
-                continue
         if current.vertex.name in current.goals:
+            graph.printBoard
             print(f"Player {name} has won")
             break
         current, other = other, current
