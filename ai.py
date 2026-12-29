@@ -56,3 +56,38 @@ def undoAction():
         player.vertex.graph.wallAnchors.remove(data[0])
         player.vertex.graph.trenches |= data[2]
         return True
+
+def evaluate(self, opponent):
+    if self.vertex.name in self.goals:
+        return 1024
+    if opponent.vertex.name in opponent.goals:
+        return -1024
+    return BFS(opponent.vertex.graph, opponent) - BFS(self.vertex.graph, self) + 1 * (self.barricades - opponent.barricades)
+
+def minimax(self, opponent, depth, myTurn):
+    if self.vertex.name in self.goals or opponent.vertex.name in opponent.goals or depth == 0:
+        return evaluate(self, opponent)
+    active = self if myTurn else opponent
+    pin = float("-inf") if myTurn else float("inf")
+    for action in getActions(active):
+        if not doAction(action):
+            continue
+        value = minimax(self, opponent, depth - 1, not myTurn)
+        undoAction()
+        if myTurn and pin != max(pin, value):
+            pin = value
+        elif not myTurn and pin != min(pin, value):
+            pin = value
+    return pin
+
+def chooseAction(self, opponent, depth):
+    king = "null"
+    pin = float("-inf")
+    for action in getActions(self):
+        if not doAction(action):
+            continue
+        value = minimax(self, opponent, depth - 1, False)
+        undoAction()
+        if pin != max(pin, value):
+            king, pin = action, value
+    return king
